@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "RecognitionHistory": {
+      "title": "RecognitionHistory",
+      "description": "A confirmed sign language gesture recognition and text conversion record.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Anonymous session UUID or client session identifier.",
+          "minLength": 20,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Optional authenticated Firebase user UID when signed in.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recognizedGesture": {
+          "type": "string",
+          "description": "The classified ASL letter or sign gesture label.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "convertedText": {
+          "type": "string",
+          "description": "The resulting converted letter, word, or sentence text.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "entryType": {
+          "type": "string",
+          "description": "Classification granularity of the saved recognition event.",
+          "enum": ["letter", "phrase", "sentence"]
+        },
+        "confidenceScore": {
+          "type": "number",
+          "description": "Model confidence score on a 0 to 100 percentage scale."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the confirmed recognition event."
+        }
+      },
+      "required": [
+        "sessionId",
+        "recognizedGesture",
+        "convertedText",
+        "entryType",
+        "confidenceScore",
+        "timestamp"
+      ]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "User-submitted accuracy, usability, and gesture correction feedback without PII.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Anonymous session UUID or client session identifier.",
+          "minLength": 20,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Optional authenticated Firebase user UID when signed in.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userRating": {
+          "type": "number",
+          "description": "Overall user rating from 1 to 5."
+        },
+        "accuracyRating": {
+          "type": "number",
+          "description": "Recognition accuracy rating from 1 to 5."
+        },
+        "easeOfUseRating": {
+          "type": "number",
+          "description": "Application ease-of-use rating from 1 to 5."
+        },
+        "feedbackType": {
+          "type": "string",
+          "description": "Category of the submitted feedback.",
+          "enum": [
+            "accuracy",
+            "usability",
+            "incorrect_gesture",
+            "suggestion",
+            "unsupported_gesture"
+          ]
+        },
+        "comments": {
+          "type": "string",
+          "description": "Detailed user comments, suggestions, or gesture notes.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "expectedGesture": {
+          "type": "string",
+          "description": "Expected or requested gesture label for correction reports.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "detectedGesture": {
+          "type": "string",
+          "description": "Gesture label that was erroneously detected if applicable.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the feedback was submitted."
+        }
+      },
+      "required": [
+        "sessionId",
+        "userRating",
+        "accuracyRating",
+        "easeOfUseRating",
+        "feedbackType",
+        "comments",
+        "timestamp"
+      ]
+    },
+    "ApplicationAnalytics": {
+      "title": "ApplicationAnalytics",
+      "description": "Real-time aggregate recognition and user feedback counters.",
+      "type": "object",
+      "properties": {
+        "totalAttempts": {
+          "type": "number",
+          "description": "Cumulative recognition attempts recorded."
+        },
+        "successfulRecognitions": {
+          "type": "number",
+          "description": "Cumulative confirmed gesture recognitions."
+        },
+        "unrecognizedGestures": {
+          "type": "number",
+          "description": "Cumulative unrecognized or low-confidence hand detections."
+        },
+        "totalConversions": {
+          "type": "number",
+          "description": "Cumulative text conversions and spoken/committed sentences."
+        },
+        "confidenceSum": {
+          "type": "number",
+          "description": "Sum of confidence scores across successful recognitions."
+        },
+        "averageConfidence": {
+          "type": "number",
+          "description": "Mean confidence score across successful recognitions (0-100)."
+        },
+        "feedbackCount": {
+          "type": "number",
+          "description": "Total number of user feedback submissions."
+        },
+        "userRatingSum": {
+          "type": "number",
+          "description": "Sum of overall user ratings."
+        },
+        "accuracyRatingSum": {
+          "type": "number",
+          "description": "Sum of user-reported recognition accuracy ratings."
+        },
+        "easeOfUseRatingSum": {
+          "type": "number",
+          "description": "Sum of ease-of-use ratings."
+        },
+        "gestureCounts": {
+          "type": "object",
+          "description": "Bounded frequency map of recognized gestures to counts."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last analytics update."
+        }
+      },
+      "required": [
+        "totalAttempts",
+        "successfulRecognitions",
+        "unrecognizedGestures",
+        "totalConversions",
+        "confidenceSum",
+        "averageConfidence",
+        "feedbackCount",
+        "userRatingSum",
+        "accuracyRatingSum",
+        "easeOfUseRatingSum",
+        "gestureCounts",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Role marker document granting administrator privileges.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/Recognition_History/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/RecognitionHistory"
+      },
+      "description": "Stores confirmed sign language recognition events and generated text."
+    },
+    "/User_Feedback/{feedbackId}": {
+      "schema": {
+        "$ref": "#/entities/UserFeedback"
+      },
+      "description": "Stores user ratings, accuracy reports, suggestions, and unsupported gesture reports."
+    },
+    "/Application_Analytics/{docId}": {
+      "schema": {
+        "$ref": "#/entities/ApplicationAnalytics"
+      },
+      "description": "Aggregate non-PII application metrics stored at Application_Analytics/global."
+    },
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminRole"
+      },
+      "description": "Trusted administrator role lookup documents."
+    }
+  }
+}

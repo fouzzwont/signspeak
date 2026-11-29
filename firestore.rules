@@ -1,0 +1,254 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSessionId(sid) {
+      return sid is string && sid.size() >= 20 && sid.size() <= 64 && sid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'violetevergraden6@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isRating(val) {
+      return val is int && val >= 1 && val <= 5;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidRecognitionRecord(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'recognizedGesture',
+          'convertedText',
+          'entryType',
+          'confidenceScore',
+          'timestamp'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId',
+          'userId',
+          'recognizedGesture',
+          'convertedText',
+          'entryType',
+          'confidenceScore',
+          'timestamp'
+        ]) &&
+        isValidSessionId(data.sessionId) &&
+        (!('userId' in data) || (isSignedIn() && isValidId(data.userId) && data.userId == request.auth.uid)) &&
+        data.recognizedGesture is string && data.recognizedGesture.size() >= 1 && data.recognizedGesture.size() <= 64 &&
+        data.convertedText is string && data.convertedText.size() >= 1 && data.convertedText.size() <= 500 &&
+        data.entryType in ['letter', 'phrase', 'sentence'] &&
+        (data.confidenceScore is number) && data.confidenceScore >= 0 && data.confidenceScore <= 100 &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'userRating',
+          'accuracyRating',
+          'easeOfUseRating',
+          'feedbackType',
+          'comments',
+          'timestamp'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId',
+          'userId',
+          'userRating',
+          'accuracyRating',
+          'easeOfUseRating',
+          'feedbackType',
+          'comments',
+          'expectedGesture',
+          'detectedGesture',
+          'timestamp'
+        ]) &&
+        isValidSessionId(data.sessionId) &&
+        (!('userId' in data) || (isSignedIn() && isValidId(data.userId) && data.userId == request.auth.uid)) &&
+        isRating(data.userRating) &&
+        isRating(data.accuracyRating) &&
+        isRating(data.easeOfUseRating) &&
+        data.feedbackType in ['accuracy', 'usability', 'incorrect_gesture', 'suggestion', 'unsupported_gesture'] &&
+        data.comments is string && data.comments.size() >= 1 && data.comments.size() <= 1000 &&
+        (!('expectedGesture' in data) || (data.expectedGesture is string && data.expectedGesture.size() >= 1 && data.expectedGesture.size() <= 64)) &&
+        (!('detectedGesture' in data) || (data.detectedGesture is string && data.detectedGesture.size() >= 1 && data.detectedGesture.size() <= 64)) &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidAnalytics(data) {
+      return data.keys().hasAll([
+          'totalAttempts',
+          'successfulRecognitions',
+          'unrecognizedGestures',
+          'totalConversions',
+          'confidenceSum',
+          'averageConfidence',
+          'feedbackCount',
+          'userRatingSum',
+          'accuracyRatingSum',
+          'easeOfUseRatingSum',
+          'gestureCounts',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'totalAttempts',
+          'successfulRecognitions',
+          'unrecognizedGestures',
+          'totalConversions',
+          'confidenceSum',
+          'averageConfidence',
+          'feedbackCount',
+          'userRatingSum',
+          'accuracyRatingSum',
+          'easeOfUseRatingSum',
+          'gestureCounts',
+          'updatedAt'
+        ]) &&
+        data.totalAttempts is int && data.totalAttempts >= 0 &&
+        data.successfulRecognitions is int && data.successfulRecognitions >= 0 &&
+        data.unrecognizedGestures is int && data.unrecognizedGestures >= 0 &&
+        data.totalConversions is int && data.totalConversions >= 0 &&
+        data.confidenceSum is number && data.confidenceSum >= 0 &&
+        data.averageConfidence is number && data.averageConfidence >= 0 && data.averageConfidence <= 100 &&
+        data.feedbackCount is int && data.feedbackCount >= 0 &&
+        data.userRatingSum is number && data.userRatingSum >= 0 &&
+        data.accuracyRatingSum is number && data.accuracyRatingSum >= 0 &&
+        data.easeOfUseRatingSum is number && data.easeOfUseRatingSum >= 0 &&
+        data.gestureCounts is map && data.gestureCounts.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Recognition_History
+    match /Recognition_History/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isAdmin() ||
+        (isSignedIn() && ('userId' in existing()) && existing().userId == request.auth.uid) ||
+        (!('userId' in existing()) && isValidSessionId(existing().sessionId))
+      );
+
+      allow list: if isAdmin() ||
+        (isSignedIn() && ('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
+        (!('userId' in resource.data) && isValidSessionId(resource.data.sessionId));
+
+      allow create: if isValidId(recordId) &&
+        isValidRecognitionRecord(incoming()) &&
+        incoming().timestamp == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(recordId) && (
+        isAdmin() ||
+        (isSignedIn() && ('userId' in existing()) && existing().userId == request.auth.uid) ||
+        (!('userId' in existing()) && isValidSessionId(existing().sessionId))
+      );
+    }
+
+    // 2. User_Feedback
+    match /User_Feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (
+        isAdmin() ||
+        (isSignedIn() && ('userId' in existing()) && existing().userId == request.auth.uid) ||
+        (!('userId' in existing()) && isValidSessionId(existing().sessionId))
+      );
+
+      allow list: if isAdmin() ||
+        (isSignedIn() && ('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
+        (!('userId' in resource.data) && isValidSessionId(resource.data.sessionId));
+
+      allow create: if isValidId(feedbackId) &&
+        isValidFeedback(incoming()) &&
+        incoming().timestamp == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    // 3. Application_Analytics (aggregate non-PII metrics at /Application_Analytics/global)
+    match /Application_Analytics/{docId} {
+      allow get: if docId == 'global';
+      allow list: if false;
+
+      allow create: if docId == 'global' &&
+        isValidAnalytics(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if docId == 'global' &&
+        isValidAnalytics(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalAttempts',
+          'successfulRecognitions',
+          'unrecognizedGestures',
+          'totalConversions',
+          'confidenceSum',
+          'averageConfidence',
+          'feedbackCount',
+          'userRatingSum',
+          'accuracyRatingSum',
+          'easeOfUseRatingSum',
+          'gestureCounts',
+          'updatedAt'
+        ]) && (
+          isAdmin() || (
+            incoming().totalAttempts >= existing().totalAttempts &&
+            incoming().successfulRecognitions >= existing().successfulRecognitions &&
+            incoming().unrecognizedGestures >= existing().unrecognizedGestures &&
+            incoming().totalConversions >= existing().totalConversions &&
+            incoming().confidenceSum >= existing().confidenceSum &&
+            incoming().feedbackCount >= existing().feedbackCount &&
+            incoming().userRatingSum >= existing().userRatingSum &&
+            incoming().accuracyRatingSum >= existing().accuracyRatingSum &&
+            incoming().easeOfUseRatingSum >= existing().easeOfUseRatingSum &&
+            incoming().gestureCounts.size() >= existing().gestureCounts.size()
+          )
+        );
+
+      allow delete: if docId == 'global' && isAdmin();
+    }
+
+    // 4. Admins lookup collection
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // 5. Connection test document (read-only check for SDK connectivity)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}
