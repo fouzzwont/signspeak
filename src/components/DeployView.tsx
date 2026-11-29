@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, RefreshCw } from 'lucide-react';
 import { testConnection } from '../firebase';
+import { fetchBackendHealth } from '../services/backendService';
 
 interface CheckResult {
   label: string;
@@ -73,6 +74,22 @@ export const DeployView: React.FC = () => {
       detail: dbOk
         ? 'Connected to provisioned Firestore database'
         : 'Client offline or unreachable',
+    });
+
+    // 6. Express Backend API (/api/health)
+    let apiOk = false;
+    let apiDetail = 'Could not reach /api/health';
+    try {
+      const { data, latencyMs } = await fetchBackendHealth();
+      apiOk = data.status === 'ok';
+      apiDetail = `Connected (${data.runtime} · ${latencyMs} ms · ${data.endpoints.length} endpoints)`;
+    } catch (err) {
+      apiDetail = err instanceof Error ? err.message : 'Backend API unreachable';
+    }
+    results.push({
+      label: 'Express Backend API Server',
+      passed: apiOk,
+      detail: apiDetail,
     });
 
     setChecks(results);

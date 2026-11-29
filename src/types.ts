@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type AppTab = 'translator' | 'history' | 'feedback' | 'analytics' | 'deploy';
+export type AppTab = 'translator' | 'history' | 'feedback' | 'analytics' | 'deploy' | 'auth';
 
 export type RecognitionMode = 'all' | 'alphabet' | 'phrases';
 

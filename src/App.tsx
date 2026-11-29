@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { AnalyticsView } from './components/AnalyticsView';
+import { AuthView } from './components/AuthView';
 import { DeployView } from './components/DeployView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FeedbackView } from './components/FeedbackView';
@@ -133,6 +134,7 @@ function SignSpeakApp() {
     { id: 'feedback', label: 'Feedback' },
     { id: 'analytics', label: 'Analytics' },
     { id: 'deploy', label: 'Deploy' },
+    { id: 'auth', label: 'Account' },
   ];
 
   return (
@@ -178,19 +180,19 @@ function SignSpeakApp() {
             {user ? (
               <button
                 type="button"
-                onClick={() => void handleSignOut()}
+                onClick={() => setActiveTab('auth')}
                 title={user.email || 'Signed in'}
                 className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Sign Out ({user.displayName?.split(' ')[0] || 'Account'})
+                {user.displayName?.split(' ')[0] || user.email?.split('@')[0] || 'Account'} · Backend
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => void handleSignIn()}
+                onClick={() => setActiveTab('auth')}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Sign in with Google
+                Sign In / Sign Up
               </button>
             )}
           </div>
@@ -277,6 +279,16 @@ function SignSpeakApp() {
         )}
 
         {activeTab === 'deploy' && <DeployView />}
+
+        {activeTab === 'auth' && (
+          <AuthView
+            user={user}
+            isAdmin={isAdmin}
+            sessionId={sessionId}
+            onGoogleSignIn={handleSignIn}
+            onSignOut={handleSignOut}
+          />
+        )}
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
